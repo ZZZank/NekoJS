@@ -36,10 +36,17 @@ public interface Type {
     ///
     /// There's no promise on a fixed, deterministic visit order, do not rely on that.
     ///
-    /// Mutating `type` from inside the `sink` is undefined behaviour, don't do that.
-    static void visit(Type type, Consumer<? super Type> sink) {
+    /// Mutating `type` from inside the `action` is undefined behaviour, don't do that.
+    static void visit(Type type, Consumer<? super Type> action) {
         Objects.requireNonNull(type, "type == null");
-        new TypeVisitor(sink).accept(type);
+        if (type instanceof ClassType) {
+            Objects.requireNonNull(action, "action == null");
+            // skip visitor allocation for known simple type
+            // important because referencing class directly is common in Java code
+            action.accept(type);
+        } else {
+            new TypeVisitor(action).accept(type);
+        }
     }
 
     /// The JVM class this type is seen as once the generic arguments are gone (JLS 4.6), or `null`
