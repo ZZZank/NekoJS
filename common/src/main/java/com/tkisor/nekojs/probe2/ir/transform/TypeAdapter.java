@@ -107,21 +107,7 @@ public final class TypeAdapter {
                 fromJava(wildcard.getUpperBounds()),
                 fromJava(wildcard.getLowerBounds()));
         } else if (type instanceof TypeVariable<?> variable) {
-            VariableType cached = variableCache.get(variable);
-            if (cached != null) {
-                return cached;
-            }
-
-            VariableType created = new VariableType(variable);
-            variableCache.put(variable, created);
-            try {
-                // resolve bounds later to handle self reference: "T extends Comparable<T>"
-                created.bounds = fromJava(variable.getBounds());
-            } catch (RuntimeException | Error failure) {
-                variableCache.remove(variable, created);
-                throw failure;
-            }
-            return created;
+            return computeVariableType(variable);
         } else if (type instanceof java.lang.reflect.ParameterizedType parameterized) {
             return new ParamType(
                 fromJava(parameterized.getRawType()),
@@ -130,6 +116,43 @@ public final class TypeAdapter {
         }
         throw new IllegalArgumentException("[NEKO-4111] Unsupported java.lang.reflect.Type implementation: "
             + type.getClass().getName() + " (" + type.getTypeName() + ")");
+    }
+
+    /// A more narrow variant of [#fromJava(java.lang.reflect.Type)], that only accepts and produces
+    /// types representing type variable.
+    ///
+    /// [TypeAdapterOverride] handling of this method is slightly different. In addition to matching
+    /// [TypeAdapterOverride#target], the overridden type should also be a [VariableType], otherwise
+    /// it will be ignored.
+    public VariableType fromJavaVariable(TypeVariable<?> variable) {
+        var candidates = typedOverrides.get(TypeAdapterOverride.TargetType.VARIABLE);
+        if (candidates != null && firstMatch(candidates, variable) instanceof VariableType variableType) {
+            return variableType;
+        }
+
+        if (firstMatch(genericOverrides, variable) instanceof VariableType variableType) {
+            return variableType;
+        }
+
+        return computeVariableType(variable);
+    }
+
+    private VariableType computeVariableType(TypeVariable<?> variable) {
+        VariableType cached = variableCache.get(variable);
+        if (cached != null) {
+            return cached;
+        }
+
+        VariableType created = new VariableType(variable);
+        variableCache.put(variable, created);
+        try {
+            // resolve bounds later to handle self reference: "T extends Comparable<T>"
+            created.bounds = fromJava(variable.getBounds());
+        } catch (RuntimeException | Error failure) {
+            variableCache.remove(variable, created);
+            throw failure;
+        }
+        return created;
     }
 
     /// The shape `type` takes, or `null` when it is not one the adapter understands.

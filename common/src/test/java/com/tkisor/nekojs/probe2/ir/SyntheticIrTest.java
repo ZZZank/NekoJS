@@ -5,7 +5,7 @@ import com.tkisor.nekojs.probe2.ir.type.ClassType;
 import com.tkisor.nekojs.probe2.ir.type.LiteralType;
 import com.tkisor.nekojs.probe2.ir.type.OrType;
 import com.tkisor.nekojs.probe2.ir.type.RawType;
-import com.tkisor.nekojs.probe2.ir.type.Type;
+import com.tkisor.nekojs.probe2.ir.type.VariableType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -114,19 +114,19 @@ class SyntheticIrTest {
     }
 
     @Test
-    void typeParamDropsAdditionalBoundsAfterReplacement() {
-        Type number = new ClassType(Number.class);
-        ClassDecl.TypeParam param = new ClassDecl.TypeParam("T", number, List.of(new RawType("$Comparable")));
-        assertEquals(2, param.bounds().size());
+    void aDeclaredTypeParameterIsTheNodeItsUsesReferTo() {
+        ClassDecl decl = new ClassDecl(null, ClassDecl.Kind.CLASS, new CodePath("com.example.Box"), null);
+        // An unbounded parameter is bounded by Object: Java has no "no bound", and an empty bounds
+        // list is the node's not-yet-mapped state instead.
+        VariableType param = new VariableType("T", List.of(new ClassType(Object.class)));
+        decl.typeParams.add(param);
 
-        param.bound = new RawType("$Other");
-        assertEquals(List.of(param.bound), param.bounds(),
-            "replacing the primary bound replaces the whole constraint");
-    }
+        MethodDecl value = decl.addMethod(new MethodDecl(null, "value"));
+        value.returnType = param;
 
-    @Test
-    void unboundedTypeParamHasNoBounds() {
-        assertTrue(new ClassDecl.TypeParam("T", null).bounds().isEmpty());
+        assertSame(param, decl.typeParams.getFirst());
+        assertSame(param, value.returnType, "a use of T is the declared node, not a copy of it");
+        assertEquals(Object.class, param.erasedClass(), "a bare T erases to Object");
     }
 
     @Test

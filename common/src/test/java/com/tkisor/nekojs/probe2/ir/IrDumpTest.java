@@ -5,6 +5,7 @@ import com.tkisor.nekojs.probe2.ir.type.ClassType;
 import com.tkisor.nekojs.probe2.ir.type.LiteralType;
 import com.tkisor.nekojs.probe2.ir.type.OrType;
 import com.tkisor.nekojs.probe2.ir.type.RawType;
+import com.tkisor.nekojs.probe2.ir.type.VariableType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -23,7 +24,7 @@ class IrDumpTest {
         decl.docs.add(new Comment.Text("Represents an item."));
         decl.docs.add(new Comment.Param("id", "item id"));
         decl.docs.add(new Comment.Return("the item"));
-        decl.typeParams.add(new ClassDecl.TypeParam("T", new ClassType(Number.class)));
+        decl.typeParams.add(new VariableType("T", List.of(new ClassType(Number.class))));
         decl.superType = new RawType("$Base");
         decl.interfaces.add(new ClassType(Runnable.class));
 

@@ -9,11 +9,13 @@ import java.util.function.Consumer;
 
 /// A declared type variable, such as `T` in `class Box<T extends Number>`.
 ///
-/// The declaration that owns this variable is deliberately not recorded. It cannot be resolved
-/// while a declaration is being built — the adapter runs before the owning `ClassDecl.typeParams`
-/// exists — and letting it take part in `equals` would make two structurally identical variables
-/// unequal depending on wiring order, which is a non-determinism source. A backend that needs to
-/// know which `T` this is resolves it from the declaration it is currently rendering.
+/// The declaration that owns this variable is deliberately not recorded. The adapter maps a variable
+/// on its own — a declaration list simply collects the nodes the adapter hands out — so ownership is
+/// not knowable at mapping time; letting it take part in `equals` would make two structurally
+/// identical variables unequal depending on wiring order, which is a non-determinism source. What
+/// identifies "which `T`" is the node itself: `ClassDecl.typeParams` and `MethodDecl.typeParams` hold
+/// the same object every use of that variable maps to. A backend that needs the declaring type reads
+/// it from the declaration it is currently rendering.
 ///
 /// # Self-referential bounds
 /// A bound may name the variable it bounds, as in `T extends Comparable<T>`, so a resolved variable

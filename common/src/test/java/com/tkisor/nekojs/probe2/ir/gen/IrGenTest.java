@@ -232,6 +232,11 @@ class IrGenTest {
         ParamType param = assertInstanceOf(ParamType.class,
             attached.params.getFirst().type);
         assertEquals(1, param.params.size(), "Key<A> keeps its argument");
+
+        assertEquals(1, attached.typeParams.size(), "the contract's A is declared on the method");
+        assertSame(returned, attached.typeParams.getFirst(),
+            "the return type is the declared node, not a look-alike");
+        assertSame(returned, param.params.getFirst());
     }
 
     /// The binding is declared through a self-referential bound, which used to expand forever while
@@ -247,14 +252,31 @@ class IrGenTest {
 
         ClassDecl decl = only(result, SelfBounded.class);
         assertEquals(1, decl.typeParams.size());
-        ClassDecl.TypeParam param = decl.typeParams.getFirst();
-        assertEquals("T", param.name);
-        assertEquals(1, param.bounds().size(), "the bound survives generation");
+        VariableType param = decl.typeParams.getFirst();
+        assertEquals("T", param.symbol);
+        assertEquals(1, param.bounds.size(), "the bound survives generation");
 
         VariableType value = assertInstanceOf(VariableType.class, decl.fields.getFirst().type);
-        assertEquals("T", value.symbol);
+        assertSame(param, value, "the field's T is the declaration's own node");
         assertSame(value, ((ParamType) value.bounds.getFirst()).params.getFirst(),
             "the field's T is the same node its own bound points back at");
+    }
+
+    public static class Unbounded<V> {
+        public V value;
+    }
+
+    /// A parameter declared without `extends` is still bounded: `V` means `V extends Object`, which is
+    /// both what reflection reports and what the JVM erases to.
+    @Test
+    void anUnboundedTypeParameterKeepsItsObjectBound() {
+        ClassDecl decl = only(IrGen.generate(List.of(Unbounded.class)), Unbounded.class);
+        VariableType param = decl.typeParams.getFirst();
+
+        assertEquals("V", param.symbol);
+        assertEquals(List.of(new ClassType(Object.class)), param.bounds);
+        assertEquals(Object.class, param.erasedClass());
+        assertSame(param, decl.fields.getFirst().type);
     }
 
     public static class GenericBase<T> {

@@ -10,7 +10,6 @@ import com.tkisor.nekojs.probe2.ir.type.WildType;
 import com.tkisor.nekojs.probe2.ir.type.LiteralType;
 import com.tkisor.nekojs.probe2.ir.type.OrType;
 import com.tkisor.nekojs.probe2.ir.type.RawType;
-import com.tkisor.nekojs.probe2.ir.type.Type;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -68,10 +67,9 @@ public final class IrDump {
         for (Comment doc : decl.docs) {
             lines.add(body + "doc: " + renderComment(doc));
         }
-        for (ClassDecl.TypeParam param : decl.typeParams) {
-            List<Type> bounds = param.bounds();
-            lines.add(body + "param " + param.name
-                + (bounds.isEmpty() ? "" : ": " + joinTypes(bounds, " & ")));
+        for (VariableType param : decl.typeParams) {
+            lines.add(body + "param " + param.symbol
+                + (param.bounds.isEmpty() ? "" : ": " + joinTypes(param.bounds, " & ")));
         }
         if (decl.superType != null) {
             lines.add(body + "extends " + printType(decl.superType));

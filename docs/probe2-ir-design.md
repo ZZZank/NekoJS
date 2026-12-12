@@ -208,7 +208,7 @@ public class ClassDecl implements Code {
     public @Nullable IrRoot parent;                 // structural
     public Kind kind;
 
-    public final List<TypeParam> typeParams = new ArrayList<>();
+    public final List<VariableType> typeParams = new ArrayList<>();
     public @Nullable Type superType;
     public final List<Type> interfaces = new ArrayList<>();
 
@@ -220,16 +220,12 @@ public class ClassDecl implements Code {
     public final List<Comment> docs = new ArrayList<>();
     public final List<String> memberOmissions = new ArrayList<>();
     public boolean hidden;
-
-    public static final class TypeParam {
-        public final String name;
-        public @Nullable Type bound;
-        public final List<Type> additionalBounds;
-        /// 显式编辑过 bound 后，additionaBounds 不再参与（对应旧 TypeParam.bounds() 的语义）
-        public List<Type> bounds();
-    }
 }
 ```
+
+**类型参数就是类型节点本身，不是另一个类。** `typeParams` 装的是 `VariableType`：`TypeAdapter` 按反射的 `TypeVariable` 实例缓存节点，`fromJavaVariable` 把同一个节点交给声明列表，于是"这个 `T` 是哪一个 `T`"由**身份**回答而不是由名字回答——字段类型里的 `T` 与 `typeParams` 里的条目是同一个对象，插件改 `VariableType#symbol` 会连带改掉所有使用处。旧的 `ClassDecl.TypeParam`（`name` + 可空 `bound` + `additionalBounds` + `bounds()` 的"改了就丢附加界"语义）因此整个删除。
+
+**无界参数带 `Object` 界。** Java 没有"没有界"这个状态，`class Box<T>` 的形式语义是 `T extends Object`，擦除（JLS 4.6）也就是 `Object`；`VariableType` 的空 `bounds` 只表示"适配器还没填"，不是一种声明。所以生成器不再丢掉 `Object` 界（旧实现丢它是为了给可空 `bound` 一个表示法），后端要省略渲染时按 `bounds == [Object]` 判断即可。
 
 `source` 是 `final` 的溯源字段。`package-info` 的规则"public final fields for the identifier"同样适用于它——身份不可被改写，只有内容可变。
 
@@ -247,8 +243,7 @@ public class MethodDecl implements Code {
     public String name;                            // the script-facing name, remap already applied
     public final List<Param> params = new ArrayList<>();
     public @Nullable Type returnType;              // null for constructors
-    public final List<String> typeParams = new ArrayList<>();
-    public final Map<String, List<Type>> typeParameterBounds = new LinkedHashMap<>();
+    public final List<VariableType> typeParams = new ArrayList<>();
     public boolean isStatic;
     public boolean isConstructor;
     public boolean varargs;                        // the last parameter was declared `...`
@@ -280,6 +275,8 @@ public class FieldDecl implements Code {
 ```
 
 **变更点**：`isGetter` / `isSetter` / `property` / `setterParamType` 四个字段从 `MethodDecl` 上移除，下沉到 `BeanDecl`（§4.5）。`MethodDecl` 回到纯"方法声明"。
+
+**`typeParameterBounds` 也移除了。** 方法级类型参数和类级用同一种表示（`List<VariableType>`，界在 `VariableType#bounds` 上）。旧版的 `List<String>` + `Map<String, List<Type>>` 把同一个变量拆成"名字"和"界"两份，而且和类级用两套形状；名字作键还把变量身份重复了一遍——`@Overload` 或签名恢复重排之后，键与列表下标就可能对不上。节点自带 `symbol` 之后，一处失败不可能再只影响两处中的一处。
 
 **`origin()` 是派生方法，不是存储字段。** `source.getDeclaringClass()` 已经给了答案，另存一份只会失配。它承担两件事：
 
@@ -357,8 +354,8 @@ P4 单独存在的原因：插件可以增删成员，所以排序必须在全�
 | 9 | 继承方法签名替换：把父/接口类型变量换成宿主视角的具体类型；不可达则 `[NEKO-4029]` | `inheritedSignature` |
 | 10 | 整方法契约恢复：实现被字节码注入擦掉 Signature 时从接口契约恢复；要求所有匹配接口**一致同意** + 契约变量在作用域内 | `interfaceMethodContract` / `sameMethodContract` |
 | 11 | 返回契约恢复：只修返回类型，要求原类型裸类、接口返回同 raw 的 `ParameterizedType` | `interfaceReturnContract` |
-| 12 | 方法级类型参数与边界（跳过 `Object` 界） | `reflectTypeParameters` |
-| 13 | 类级类型参数与边界（第一界单独存，其余作 additional） | `typeParametersOf` |
+| 12 | 方法级类型参数（`fromJavaVariable`，界含 `Object`） | `reflectTypeParameters` |
+| 13 | 类级类型参数（同上；非静态内部类还要带外层的参数，名字按 `JavaGenericTypes#parameterName` 消歧后写回共享节点） | `typeParametersOf` |
 | 14 | varargs 泛型保真：变参必须走 `getParameterizedType()` 拿到 `GenericArrayType`，而不是 `getType()` 的裸数组类（`MemoryModuleType<?>...` 会丢成裸 `MemoryModuleType`）；**但存下来的是完整数组类型 `T[]`，`...` 另由 `Param#varargs` 记录** | `reflectParamsInto` |
 | 15 | JS 名映射：`JavaMemberIndex.remapName`；null ⇔ `@HideFromJS`；否则映射结果**直接写进 `name`**（Java 名留在 `source`，经 `javaName()` 取回） | `jsName` |
 | 16 | Bean 配对：每属性只留一个 getter；setter 类型按"声明类优先 + 确定性次序"选 | `findSetterParamSlot` |
@@ -397,6 +394,7 @@ public final class TypeAdapter {
     public TypeAdapter(List<TypeAdapterOverride> overrides);
     public Type fromJava(java.lang.reflect.Type type);
     public List<Type> fromJava(java.lang.reflect.Type[] types);
+    public VariableType fromJavaVariable(TypeVariable<?> variable);
 }
 
 // IrGen: position knowledge lives here, as three method names
@@ -404,6 +402,8 @@ Type returnType(Method method);          // outputClass 投影 + @ScriptNullable
 Type parameterType(Type declared, Parameter parameter); // 纯映射；@ScriptInput 由 ScriptAnnotations 处理
 Type fieldType(Field field);             // 纯映射
 ```
+
+`fromJavaVariable` 是 `fromJava` 的窄化版本：只接受 `TypeVariable`、只产出 `VariableType`，供声明位（类级/方法级类型参数）取到**缓存里的那个节点**。它的 override 语义也要窄一格——命中的 override 若不是产出 `VariableType` 就忽略，因为声明位不能拿一个 `OrType` 来声明参数。有了它，`ClassDecl.typeParams` / `MethodDecl.typeParams` 与所有使用处共享同一批节点，名字与界的唯一真相就是那个节点。
 
 **不用 `Position` 枚举。** 唯一的"位置相关类型变换"是 `ScriptTypeViews.outputClass`（`@ScriptTypeView` 把实现类换成只读视图接口，非法组合抛 `[NEKO-4065]`），它只作用于返回位。一个四值枚举只有一值被读，是伪一般化参数；三个方法名表达得更准，也忘不了。
 
@@ -529,7 +529,7 @@ IR 不产文本，所以没有 "parity 比对" 这个概念。三层 oracle：
 
 1. **环内可见性**：`IrTransformContext` 对"进行中"的类返回 P1/P2 产物，意味着插件看不到环对端的 transform 结果。若将来需要，必须引入插件间声明的类依赖 + 拓扑排序 + 环检测，复杂度约为当前骨架的三倍。
 2. **`BeanDecl.field` 的分组成本**：读写两节点共享字段引用，backend 需按 `name` 分组。若认为不可接受，则改回"单一属性节点 + 读写两槽位"的形态，代价是失去方向性类型。
-3. **`VariableType` 的归属**：旧 IR 的 `declaredBy` 已删除——它在构造期填不上（`TypeAdapter` 跑在 `ClassDecl.typeParams` 存在之前），若参与 `equals` 会引入非确定性。方法级 `T` 遮蔽类级 `T` 的 1% 场景暂不支持。
+3. **`VariableType` 的归属**：旧 IR 的 `declaredBy` 已删除——映射时填不上（`TypeAdapter` 先出节点，声明列表后收它），若参与 `equals` 会引入非确定性。体现"哪个 `T`"的是**节点身份**（声明列表与使用处是同一个对象），不是字段。方法级 `T` 遮蔽类级 `T` 的 1% 场景暂不支持：两者是不同节点但 `symbol` 相同，`equals` 会认成同一个。
 4. **`RawType` 的表达力**：它只承载"原样文本"，没有任何类型结构。如果将来出现"按名字指代一个未加载类、但仍需要它是名义类型"的真实需求，再考虑 `NamedType`。
 5. ~~**`TypeAdapterOverride` 只能产出 `JavaType`**~~ **已解决**：`JavaType` 删除后 `map` 的返回类型就是 `Type`，override 可以直接映射成 `OrType` / `RawType` / `LiteralType`，子字段也已放宽到 `Type`。测试里用 `aContainerMayHoldATypeWithNoJavaClass` 固定这个能力。
 6. **`package-info` 已按本方案改写**（`erasedClass()` 的部分语义、`probe2` → `probe` 的改名计划、环内可见性）。改动后这个条目从待办中移出。
@@ -541,14 +541,14 @@ IR 不产文本，所以没有 "parity 比对" 这个概念。三层 oracle：
 
 ## 11. 实现记录
 
-已完成（`common/src/main/java/com/tkisor/nekojs/probe2/`，63 个用例全绿，`:common:check` 通过）：
+已完成（`common/src/main/java/com/tkisor/nekojs/probe2/`，84 个用例全绿，`:common:check` 通过）：
 
 | 步骤 | 产物 |
 |---|---|
 | 1 | `CodePath`：`Comparable`、构造期校验、`isPackage` / `asPackage`；`resolve` 与错误版 `asPackage` 删除 |
 | 2 | `type.Type` 根 + `Type#erasedClass()`；`AndType` / `OrType` / `LiteralType` / `RawType`；通配符改取上界 |
-| 3 | `IrRoot`（`TreeMap` + `packages()` 派生视图）、`ClassDecl`（含 `TypeParam`）、`MethodDecl`（含 `Param` / `Overload`）、`FieldDecl`、`BeanDecl`（`Getter` / `Setter`）、`Comment`、`BeanNaming`、`Code` |
-| 4 | `TypeAdapter`（`fromJava` / `fromJavaOrNull` / `shapeOf`）、`TypeAdapterOverride`（形状优先于通配） |
+| 3 | `IrRoot`（`TreeMap` + `packages()` 派生视图）、`ClassDecl`（`typeParams` 是 `List<VariableType>`）、`MethodDecl`（含 `Param` / `Overload`）、`FieldDecl`、`BeanDecl`（`Getter` / `Setter`）、`Comment`、`BeanNaming`、`Code` |
+| 4 | `TypeAdapter`（`fromJava` / `fromJavaOrNull` / `fromJavaVariable` / `shapeOf`）、`TypeAdapterOverride`（形状优先于通配） |
 | 5 | `ir.gen.IrGen` 的 P1：17 条全部落地，含继承重载补录、名字不动点、协变去重、契约恢复、降级与 omission |
 | 6 | `ir.gen.IrGen` 的 P2：`returnType` / `parameterType` / `fieldType` 三个具名入口 |
 | 7 | `IrTransformContext` 的生成期实现：按需生成、memoize、环守卫（`IrGen.GenerationContext`） |
@@ -559,7 +559,7 @@ IR 不产文本，所以没有 "parity 比对" 这个概念。三层 oracle：
 | 12 | 充分性后端 `ReferenceBackend`（`src/test`）：只依赖公共 API，逐类/逐成员/逐类型形状渲染，`<unsupported>` 兜底即失败 |
 | — | `ir.gen.JavaContracts`（契约解析 + per-run 缓存）、`Docs`（注解 → `Comment`）、`IrDiagnostic` / `IrGenerationResult` |
 
-实现期发现并修正的八处：
+实现期发现并修正的九处：
 
 1. `PackageDecl` 删除后，`ClassDecl.parent` 的类型改为 `IrRoot`；`IrRoot.add` 负责接线。
 2. `BeanNaming` 被抽成独立类：P1 的配对逻辑与 `BeanDecl.resyncName` 必须用同一套命名规则，否则两处会漂移。
@@ -572,6 +572,8 @@ IR 不产文本，所以没有 "parity 比对" 这个概念。三层 oracle：
 7. **删除 `JavaType`、节点去 `Java` 前缀、`erasedClass()` 上移到 `Type`**（§2.1、§2.4）。`ParameterizedType` / `WildCardType` 与 JDK 同名类并存会迫使处处全限定，因此取 `ParamType` / `WildType`。容器子字段全部放宽到 `Type`，`ArrayType` 的按身份缓存随擦除可空一起删除——一对 `erasedFor`/`erased` 字段无法区分"没算过"与"算过是 null"。`VariableType.equals/hashCode` 改为只比 `symbol`：自引用边界让图有环，比较 bounds 不会终止（`TypeAdapterTest#comparingACyclicVariableTerminates` 是先失败后修的证据）。
 
 8. **遍历只保留 `visit` + `forEachChild`，没有 `parts()`；`visit` 后来改为 static 并引入 `TypeVisitor`**（§2.5）。`parts()` 对 `ParamType` 要把 owner/base/实参拼进一个新列表，而 `visit` 是唯一消费者，列表就是中间人。守卫集中在一个 walker 里：节点若自己递归调用 `Type.visit(child, sink)`，每次调用都会新建 visited 集合，环不再被切断。改成 static 是为了让节点**无法**替换遍历——default 方法可以被 override 掉守卫；顺带把"每节点一个捕获 lambda"降到"每次遍历一个 walker"。这次改动引入过一个真 bug：`visit` 起初写成 `new TypeVisitor(sink)` 直接交给 `forEachChild`，而它的契约是"不含自身"，于是静默丢掉根节点；四个断言根节点的用例当场变红，`visitReportsALeafItselfEvenThoughItHasNoChildren` 是后来补的最短钉子。`TypeVisitor` 保持普通类而非 record：自指节点会让自动生成的 `equals`/`hashCode`/`toString` 栈溢出。`TypeVisitTest` 的九个用例覆盖成员覆盖与"自身先于组件"（不断言序列，见 §2.5）、直接子节点、叶子仍被报告、自引用边界、`<U extends Number, T extends U>` 的传递性、`Map<T, T>` 去重、以及插件手搓环。
+
+9. **类型参数改成 `VariableType` 节点，`ClassDecl.TypeParam` 与 `MethodDecl.typeParameterBounds` 双双删除**（§4.3、§4.4）。生成期由 `TypeAdapter#fromJavaVariable` 把适配器缓存里那个节点直接放进声明列表，于是 `typeParams` 与使用处是同一批对象：`IrGenTest` 用 `assertSame` 钉住"字段里的 `T` 就是声明里的 `T`"，`SyntheticIrTest` 钉住手搓 IR 也能让一个节点既当声明又当用法。随之而来两个连带修正：(a) 不再跳过 `Object` 界——`VariableType` 的空 `bounds` 是"还没填"的中间态，把无界参数表示成空列表会和它撞车，而 `erasedClass()` 对空 bounds 直接抛；(b) 类级参数的名字仍按 `JavaGenericTypes#parameterName` 消歧（`Outer<T>.Inner<T>` 会声明两个都叫 `T` 的变量），但现在是写回共享节点的 `symbol`，所以使用处跟着一起改名——这一步在旧结构里做不到，旧代码给声明列表消歧、给字段类型不消歧，两者本来就不同名。
 
 新增的便利方法（非契约）：`ClassDecl.addMethod` / `addConstructor` / `addField` / `addBean` 会顺手写完 `parent`（以及 constructor 的 `isConstructor`），避免公共可变列表与子节点反向指针不一致——这是 `IrDump` 的 golden 第一次跑就抓到的真问题。
 

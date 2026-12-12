@@ -369,7 +369,6 @@ public final class IrGen {
 
     private void applySignature(MethodDecl member, FunctionalInterfaceResolver.Signature signature) {
         member.typeParams.clear();
-        member.typeParameterBounds.clear();
         addTypeParameters(member, signature.typeParameters());
         member.returnType = returnType(signature.method(), signature.returnType());
         for (int index = 0; index < member.params.size(); index++) {
@@ -382,32 +381,23 @@ public final class IrGen {
 
     private void addTypeParameters(MethodDecl member, List<TypeVariable<?>> variables) {
         for (TypeVariable<?> variable : variables) {
-            List<Type> bounds = new ArrayList<>();
-            for (java.lang.reflect.Type bound : variable.getBounds()) {
-                if (bound != Object.class) {
-                    bounds.add(types.fromJava(bound));
-                }
-            }
-            member.typeParams.add(variable.getName());
-            if (!bounds.isEmpty()) {
-                member.typeParameterBounds.put(variable.getName(), List.copyOf(bounds));
-            }
+            member.typeParams.add(types.fromJavaVariable(variable));
         }
     }
 
-    private List<ClassDecl.TypeParam> typeParams(Class<?> cls) {
-        List<ClassDecl.TypeParam> parameters = new ArrayList<>();
+    /// Declares the class's type parameters, including those inherited from a generic outer class.
+    ///
+    /// Symbol name will be deduplicated by modifying [VariableType#symbol], see
+    /// [JavaGenericTypes#parameterName] for naming logic.
+    private List<VariableType> typeParams(Class<?> cls) {
+        List<VariableType> parameters = new ArrayList<>();
         for (TypeVariable<?> variable : JavaGenericTypes.parameters(cls)) {
-            List<Type> bounds = new ArrayList<>();
-            for (java.lang.reflect.Type bound : variable.getBounds()) {
-                if (bound != Object.class) {
-                    bounds.add(types.fromJava(bound));
-                }
+            VariableType mapped = types.fromJavaVariable(variable);
+            String name = JavaGenericTypes.parameterName(variable);
+            if (!name.equals(mapped.symbol)) {
+                mapped.symbol = name;
             }
-            parameters.add(new ClassDecl.TypeParam(
-                JavaGenericTypes.parameterName(variable),
-                bounds.isEmpty() ? null : bounds.getFirst(),
-                bounds.isEmpty() ? List.of() : bounds.subList(1, bounds.size())));
+            parameters.add(mapped);
         }
         return parameters;
     }

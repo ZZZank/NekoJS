@@ -2,6 +2,7 @@ package com.tkisor.nekojs.probe2.ir;
 
 import com.tkisor.nekojs.api.AdapterInputShape;
 import com.tkisor.nekojs.probe2.ir.type.Type;
+import com.tkisor.nekojs.probe2.ir.type.VariableType;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Executable;
@@ -44,10 +45,13 @@ public class MethodDecl implements Code {
     /// Return type, `null` for a constructor.
     public @Nullable Type returnType;
 
-    public final List<String> typeParams = new ArrayList<>();
-
-    /// Bounds of [#typeParams], keyed by parameter name. Names without an explicit bound are absent.
-    public final Map<String, List<Type>> typeParameterBounds = new LinkedHashMap<>();
+    /// Declared type parameters, in declaration order, each carrying its own bounds.
+    ///
+    /// The entry is the node [com.tkisor.nekojs.probe2.ir.transform.TypeAdapter] caches for that
+    /// reflected variable, so a [Param#type] or [#returnType] that names `T` points at this very
+    /// object. Bounds live on the node ([VariableType#bounds]) instead of in a map keyed by name: a
+    /// name-keyed map restated the variable's identity and handed out a second, unshared node.
+    public final List<VariableType> typeParams = new ArrayList<>();
 
     public boolean isStatic;
 

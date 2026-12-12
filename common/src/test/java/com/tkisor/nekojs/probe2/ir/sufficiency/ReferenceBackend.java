@@ -56,12 +56,12 @@ public final class ReferenceBackend {
             .append(decl.path.parts().getLast());
         if (!decl.typeParams.isEmpty()) {
             StringJoiner params = new StringJoiner(", ", "<", ">");
-            for (ClassDecl.TypeParam param : decl.typeParams) {
+            for (VariableType param : decl.typeParams) {
                 StringJoiner bounds = new StringJoiner(" & ");
-                for (Type bound : param.bounds()) {
+                for (Type bound : param.bounds) {
                     bounds.add(type(bound));
                 }
-                params.add(bounds.length() == 0 ? param.name : param.name + " : " + bounds);
+                params.add(bounds.length() == 0 ? param.symbol : param.symbol + " : " + bounds);
             }
             header.append(params);
         }
