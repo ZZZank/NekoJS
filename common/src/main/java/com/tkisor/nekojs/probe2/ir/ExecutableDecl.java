@@ -25,7 +25,7 @@ import java.util.Objects;
 ///
 /// [Param] and [Overload] live here because both kinds carry them. Java inherits static nested types,
 /// so the historical spelling `MethodDecl.Param` still resolves to the same class.
-public abstract class ExecutableDecl<E extends Executable> implements Code {
+public abstract class ExecutableDecl<E extends Executable> extends Commentable implements Code {
 
     /// The reflected Java member, `null` for a plugin-created declaration.
     ///
@@ -41,8 +41,6 @@ public abstract class ExecutableDecl<E extends Executable> implements Code {
 
     /// `true` for a member excluded from the script surface, such as `@HideFromJS`.
     public boolean hidden;
-
-    public final List<Comment> docs = new ArrayList<>();
 
     /// Hand-written overloads from `@Overload`, emitted in addition to the reflected signature.
     public final List<Overload> overloads = new ArrayList<>();

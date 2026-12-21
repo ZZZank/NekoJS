@@ -12,7 +12,7 @@ import java.util.Objects;
 ///
 /// An enum constant keeps the enum class itself as its [type]: the constant is a value of that
 /// enum, not a value of some separate type.
-public class FieldDecl implements Code {
+public class FieldDecl extends Commentable implements Code {
 
     /// The reflected Java field, `null` for a plugin-created declaration.
     public final @Nullable Field source;
@@ -30,8 +30,6 @@ public class FieldDecl implements Code {
     public boolean isEnumConstant;
 
     public boolean hidden;
-
-    public final List<Comment> docs = new ArrayList<>();
 
     public @Nullable ClassDecl parent;
 

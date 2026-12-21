@@ -2,6 +2,7 @@ package com.tkisor.nekojs.probe2.ir.gen;
 
 import com.tkisor.nekojs.api.JavaMemberIndex;
 import com.tkisor.nekojs.api.ScriptTypeViews;
+import com.tkisor.nekojs.api.annotation.Overload;
 import com.tkisor.nekojs.api.annotation.ScriptInternalConstructor;
 import com.tkisor.nekojs.api.annotation.ScriptNullable;
 import com.tkisor.nekojs.core.reflect.FunctionalInterfaceResolver;
@@ -11,6 +12,7 @@ import com.tkisor.nekojs.probe2.ir.BeanNaming;
 import com.tkisor.nekojs.probe2.ir.ClassDecl;
 import com.tkisor.nekojs.probe2.ir.Code;
 import com.tkisor.nekojs.probe2.ir.CodePath;
+import com.tkisor.nekojs.probe2.ir.Comment;
 import com.tkisor.nekojs.probe2.ir.ConstructorDecl;
 import com.tkisor.nekojs.probe2.ir.ExecutableDecl;
 import com.tkisor.nekojs.probe2.ir.FieldDecl;
@@ -98,6 +100,7 @@ public final class IrGen {
         this.contracts = new JavaContracts(this.substitutions);
         // The script annotations run first so plugins see their result instead of reproducing it.
         List<IrTransformer> chain = new ArrayList<>();
+        chain.add(new InjectDocAnnotations());
         chain.add(new ScriptAnnotations());
         chain.addAll(transformers);
         this.transformers = List.copyOf(chain);
@@ -245,7 +248,6 @@ public final class IrGen {
             kind = ClassDecl.Kind.CLASS;
         }
         ClassDecl decl = new ClassDecl(root, kind, new CodePath(cls.getName()), cls);
-        decl.docs.addAll(Docs.type(cls));
         decl.typeParams.addAll(typeParams(cls));
 
         // Enums also extend `Enum<Self>`; each backend decides how to present that heritage.
@@ -293,8 +295,6 @@ public final class IrGen {
                 continue;
             }
             ConstructorDecl member = new ConstructorDecl(constructor);
-            member.docs.addAll(Docs.executable(constructor));
-            member.overloads.addAll(Docs.overloads(constructor));
             addParameters(member, constructor);
             decl.addConstructor(member);
         }
@@ -308,7 +308,6 @@ public final class IrGen {
                 constant.isStatic = true;
                 constant.isFinal = true;
                 constant.isEnumConstant = true;
-                constant.docs.addAll(Docs.field(field));
                 decl.addField(constant);
                 continue;
             }
@@ -322,7 +321,6 @@ public final class IrGen {
             member.type = types.fromJava(field.getGenericType());
             member.isStatic = Modifier.isStatic(field.getModifiers());
             member.isFinal = Modifier.isFinal(field.getModifiers());
-            member.docs.addAll(Docs.field(field));
             decl.addField(member);
         }
     }
@@ -351,8 +349,13 @@ public final class IrGen {
         MethodDecl member = new MethodDecl(method, jsName == null ? method.getName() : jsName);
         member.isStatic = Modifier.isStatic(method.getModifiers());
         member.returnType = returnType(method, method.getGenericReturnType());
-        member.docs.addAll(Docs.executable(method));
-        member.overloads.addAll(Docs.overloads(method));
+
+        for (var overload : method.getAnnotationsByType(Overload.class)) {
+            List<Comment> docs = overload.doc().isEmpty()
+                ? List.of()
+                : List.of(new Comment.Text(overload.doc()));
+            member.overloads.add(new ExecutableDecl.Overload(Arrays.asList(overload.value()), overload.returns(), docs));
+        }
 
         addTypeParameters(member, List.of(method.getTypeParameters()));
         addParameters(member, method);

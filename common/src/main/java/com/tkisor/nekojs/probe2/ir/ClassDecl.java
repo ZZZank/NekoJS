@@ -32,7 +32,7 @@ import java.util.Objects;
 /// expressed in the declaring type's variables, so the expansion restates them in this type's terms
 /// through [com.tkisor.nekojs.probe2.ir.transform.IrTransformContext#substitutions]; the IR does not
 /// duplicate the ancestry to spare it that lookup.
-public class ClassDecl implements Code {
+public class ClassDecl extends Commentable implements Code {
 
     public enum Kind { CLASS, INTERFACE, ENUM, RECORD }
 
@@ -77,8 +77,6 @@ public class ClassDecl implements Code {
     /// Derived property views. Deliberately overlaps [#methods]: a bean getter stays callable as a
     /// method, so both lists describe the same accessor from different angles.
     public final List<BeanDecl> beans = new ArrayList<>();
-
-    public final List<Comment> docs = new ArrayList<>();
 
     /// Member groups that reflection could not reach, recorded so a backend can mark the
     /// declaration as incomplete instead of silently under-reporting.
