@@ -12,7 +12,6 @@ import com.tkisor.nekojs.probe2.ir.BeanNaming;
 import com.tkisor.nekojs.probe2.ir.ClassDecl;
 import com.tkisor.nekojs.probe2.ir.Code;
 import com.tkisor.nekojs.probe2.ir.CodePath;
-import com.tkisor.nekojs.probe2.ir.Comment;
 import com.tkisor.nekojs.probe2.ir.ConstructorDecl;
 import com.tkisor.nekojs.probe2.ir.ExecutableDecl;
 import com.tkisor.nekojs.probe2.ir.FieldDecl;
@@ -351,9 +350,9 @@ public final class IrGen {
         member.returnType = returnType(method, method.getGenericReturnType());
 
         for (var overload : method.getAnnotationsByType(Overload.class)) {
-            List<Comment> docs = overload.doc().isEmpty()
+            List<String> docs = overload.doc().isEmpty()
                 ? List.of()
-                : List.of(new Comment.Text(overload.doc()));
+                : List.of(overload.doc());
             member.overloads.add(new ExecutableDecl.Overload(Arrays.asList(overload.value()), overload.returns(), docs));
         }
 

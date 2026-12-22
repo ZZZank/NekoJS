@@ -2,7 +2,6 @@ package com.tkisor.nekojs.probe2.impl;
 
 import com.tkisor.nekojs.probe2.ir.BeanDecl;
 import com.tkisor.nekojs.probe2.ir.ClassDecl;
-import com.tkisor.nekojs.probe2.ir.Comment;
 import com.tkisor.nekojs.probe2.ir.ConstructorDecl;
 import com.tkisor.nekojs.probe2.ir.ExecutableDecl;
 import com.tkisor.nekojs.probe2.ir.FieldDecl;
@@ -24,7 +23,7 @@ import java.util.StringJoiner;
 /// whole declaration looks right, and this says a stranger can actually emit something from it.
 ///
 /// The rendering below is deliberately plain. Every declaration position, every [Type] kind the IR
-/// can produce, every [Comment] kind and both property directions are visited, and anything
+/// can produce, every comment line and both property directions are visited, and anything
 /// unrecognised prints as `<unsupported>` so a gap shows up as text instead of an exception.
 public final class ReferenceBackend {
 
@@ -60,8 +59,8 @@ public final class ReferenceBackend {
             lines.add(indent1 + "implements " + TypeFormatter.joinOrEmpty(decl.interfaces, TypeFormatter.FormatAs.OUTPUT, ", "));
         }
 
-        for (Comment doc : decl.docs) {
-            lines.add(indent1 + "/// " + doc(doc));
+        for (String comment : decl.comments) {
+            lines.add(indent1 + "/// " + comment);
         }
         for (String omission : decl.memberOmissions) {
             lines.add(indent1 + "incomplete " + omission);
@@ -118,8 +117,8 @@ public final class ReferenceBackend {
                 line.append(" hidden");
             }
             lines.add(line.toString());
-            for (Comment doc : field.docs) {
-                lines.add(indent2 + "/// " + doc(doc));
+            for (String comment : field.comments) {
+                lines.add(indent2 + "/// " + comment);
             }
         }
         for (BeanDecl property : decl.beans) {
@@ -164,16 +163,12 @@ public final class ReferenceBackend {
     }
 
     private static void renderCallableDetails(ExecutableDecl<?> decl, String indent, List<String> lines) {
-        for (Comment doc : decl.docs) {
-            lines.add(indent + "/// " + doc(doc));
+        for (String comment : decl.comments) {
+            lines.add(indent + "/// " + comment);
         }
         for (ExecutableDecl.Overload overload : decl.overloads) {
             lines.add(indent + "also " + overload.params() + (overload.returns().isEmpty() ? "" : " : " + overload.returns()));
         }
     }
 
-    private static String doc(Comment comment) {
-        String parameter = comment.parameterName();
-        return parameter == null ? comment.text() : parameter + " = " + comment.text();
-    }
 }

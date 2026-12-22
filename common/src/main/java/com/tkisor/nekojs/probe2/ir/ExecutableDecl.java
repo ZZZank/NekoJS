@@ -122,7 +122,7 @@ public abstract class ExecutableDecl<E extends Executable> extends Commentable i
     /// Parameter entries and the return expression are emitted verbatim: these signatures describe
     /// positions that reflection cannot express, so they never pass through the [Type] model. Empty
     /// [returns] keeps the reflected return type.
-    public record Overload(List<String> params, String returns, List<Comment> docs) {
+    public record Overload(List<String> params, String returns, List<String> docs) {
         public Overload {
             params = List.copyOf(Objects.requireNonNull(params, "params == null"));
             returns = returns == null ? "" : returns;

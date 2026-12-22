@@ -65,8 +65,8 @@ public final class IrDump {
         lines.add(head.toString());
 
         String body = indent + "  ";
-        for (Comment doc : decl.docs) {
-            lines.add(body + "doc: " + renderComment(doc));
+        for (String comment : decl.comments) {
+            lines.add(body + "doc: " + comment);
         }
         for (VariableType param : decl.typeParams) {
             lines.add(body + "param " + param.symbol
@@ -134,8 +134,8 @@ public final class IrDump {
     }
 
     private static void printCallableDetails(ExecutableDecl<?> decl, String body, List<String> lines) {
-        for (Comment doc : decl.docs) {
-            lines.add(body + "doc: " + renderComment(doc));
+        for (String comment : decl.comments) {
+            lines.add(body + "doc: " + comment);
         }
         for (ExecutableDecl.Overload overload : decl.overloads) {
             lines.add(body + "overload " + overload.params()
@@ -150,8 +150,8 @@ public final class IrDump {
         appendFlags(line, decl.isStatic ? "static" : null, decl.isFinal ? "final" : null,
             decl.isEnumConstant ? "enum-constant" : null, decl.hidden ? "hidden" : null);
         lines.add(line.toString());
-        for (Comment doc : decl.docs) {
-            lines.add(indent + "  doc: " + renderComment(doc));
+        for (String comment : decl.comments) {
+            lines.add(indent + "  doc: " + comment);
         }
     }
 
@@ -178,16 +178,6 @@ public final class IrDump {
         if (!present.isEmpty()) {
             line.append(" [").append(String.join(" ", present)).append(']');
         }
-    }
-
-    private static String renderComment(Comment comment) {
-        if (comment instanceof Comment.Param param) {
-            return "@param " + param.name() + ": " + param.text();
-        }
-        if (comment instanceof Comment.Return returns) {
-            return "@return: " + returns.text();
-        }
-        return comment.text();
     }
 
     private static String joinTypes(List<? extends Type> types, String separator) {

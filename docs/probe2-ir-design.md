@@ -217,7 +217,7 @@ public class ClassDecl implements Code {
     public final List<FieldDecl> fields = new ArrayList<>();
     public final List<BeanDecl> beans = new ArrayList<>();
 
-    public final List<Comment> docs = new ArrayList<>();
+    public final List<String> comments = new ArrayList<>();
     public final List<String> memberOmissions = new ArrayList<>();
     public boolean hidden;
 }
@@ -244,7 +244,7 @@ public abstract class ExecutableDecl implements Code {
     public final List<VariableType> typeParams = new ArrayList<>();
     public boolean varargs;                        // the last parameter was declared `...`
     public boolean hidden;
-    public final List<Comment> docs = new ArrayList<>();
+    public final List<String> comments = new ArrayList<>();
     public final List<Overload> overloads = new ArrayList<>();
     public @Nullable ClassDecl parent;
 
@@ -277,7 +277,7 @@ public class FieldDecl implements Code {
     public String name;
     public @Nullable Type type;
     public boolean isStatic, isFinal, isEnumConstant, hidden;
-    public final List<Comment> docs = new ArrayList<>();
+    public final List<String> comments = new ArrayList<>();
     public @Nullable ClassDecl parent;
 
     public @Nullable String javaName();
@@ -567,7 +567,7 @@ IR 不产文本，所以没有 "parity 比对" 这个概念。三层 oracle：
 |---|---|
 | 1 | `CodePath`：`Comparable`、构造期校验、`isPackage` / `asPackage`；`resolve` 与错误版 `asPackage` 删除 |
 | 2 | `type.Type` 根 + `Type#erasedClass()`；`AndType` / `OrType` / `LiteralType` / `RawType`；通配符改取上界 |
-| 3 | `IrRoot`（`TreeMap` + `packages()` 派生视图）、`ClassDecl`（`typeParams` 是 `List<VariableType>`）、`ExecutableDecl`（含 `Param` / `Overload`）、`MethodDecl`、`ConstructorDecl`、`FieldDecl`、`BeanDecl`（`Getter` / `Setter`）、`Comment`、`BeanNaming`、`Code` |
+| 3 | `IrRoot`（`TreeMap` + `packages()` 派生视图）、`ClassDecl`（`typeParams` 是 `List<VariableType>`）、`ExecutableDecl`（含 `Param` / `Overload`）、`MethodDecl`、`ConstructorDecl`、`FieldDecl`、`BeanDecl`（`Getter` / `Setter`）、`Commentable`、`BeanNaming`、`Code` |
 | 4 | `TypeAdapter`（`fromJava` / `fromJavaOrNull` / `fromJavaVariable` / `shapeOf`）、`TypeAdapterOverride`（形状优先于通配） |
 | 5 | `ir.gen.IrGen` 的 P1：17 条全部落地，含继承重载补录、名字不动点、协变去重、契约恢复、降级与 omission |
 | 6 | `ir.gen.IrGen` 的 P2：`returnType` / `parameterType` / `fieldType` 三个具名入口 |
@@ -577,7 +577,7 @@ IR 不产文本，所以没有 "parity 比对" 这个概念。三层 oracle：
 | 10 | `ProbePlugins.irGenerator()`：读一次扩展点、把 override/transformer 拷进新的 `IrGen`，此后不再触碰静态字段；`ProbePlugin` 提供 `typeOverrides()` / `transformers()` 两个默认空实现的钩子 |
 | 11 | `ir.gen.ScriptAnnotations`：内置 transformer，`IrTransformer` 新增 `transformParameter(...)`；`Param#inputShape` + `MethodDecl#returnTypeOverrides` 承载两个位置型注解 |
 | 12 | 充分性后端 `ReferenceBackend`（`src/test`）：只依赖公共 API，逐类/逐成员/逐类型形状渲染，`<unsupported>` 兜底即失败 |
-| — | `ir.gen.JavaContracts`（契约解析 + per-run 缓存）、`Docs`（注解 → `Comment`）、`IrDiagnostic` / `IrGenerationResult` |
+| — | `ir.gen.JavaContracts`（契约解析 + per-run 缓存）、`InjectDocAnnotations`（注解 → JSDoc 文本注释行）、`IrDiagnostic` / `IrGenerationResult` |
 
 实现期发现并修正的十处：
 

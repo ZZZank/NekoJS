@@ -139,18 +139,6 @@ class SyntheticIrTest {
     }
 
     @Test
-    void commentsKeepTheirProseAndParameterName() {
-        List<Comment> docs = List.of(
-            new Comment.Text("Resolves an id."),
-            new Comment.Param("id", "item id"),
-            new Comment.Return("never null"));
-        assertEquals("Resolves an id.", docs.get(0).text());
-        assertNull(docs.get(0).parameterName());
-        assertEquals("id", docs.get(1).parameterName());
-        assertEquals("never null", docs.get(2).text());
-    }
-
-    @Test
     void codeParentIsNullableOnlyAtTheRoot() {
         IrRoot root = new IrRoot();
         assertNull(((Code) root).parent());

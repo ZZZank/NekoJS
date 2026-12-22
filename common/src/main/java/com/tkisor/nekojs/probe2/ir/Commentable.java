@@ -5,9 +5,10 @@ import java.util.List;
 
 public class Commentable {
 
-    public final List<Comment> docs = new ArrayList<>();
+    /// Documentation lines in JSDoc tag form, one entry per source line or paragraph.
+    public final List<String> comments = new ArrayList<>();
 
     public void addComment(String comment) {
-        docs.add(new Comment.Text(comment));
+        comments.add(comment);
     }
 }

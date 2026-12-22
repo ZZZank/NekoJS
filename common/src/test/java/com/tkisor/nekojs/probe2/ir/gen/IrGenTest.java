@@ -1,7 +1,12 @@
 package com.tkisor.nekojs.probe2.ir.gen;
 
+import com.tkisor.nekojs.api.annotation.DeprecatedNekojs;
+import com.tkisor.nekojs.api.annotation.Doc;
 import com.tkisor.nekojs.api.annotation.HideFromJS;
+import com.tkisor.nekojs.api.annotation.Overload;
+import com.tkisor.nekojs.api.annotation.Param;
 import com.tkisor.nekojs.api.annotation.RemapByPrefix;
+import com.tkisor.nekojs.api.annotation.Return;
 import com.tkisor.nekojs.api.annotation.ScriptNullable;
 import com.tkisor.nekojs.probe2.impl.IrDump;
 import com.tkisor.nekojs.probe2.ir.BeanDecl;
@@ -751,5 +756,41 @@ class IrGenTest {
         assertFalse(dump.contains("constructor " + Built.class.getName() + "("),
             "the fully qualified name is not a constructor's name — a backend emitting `new ${name}` would "
                 + "print it: " + dump);
+    }
+
+    // ------------------------------------------------------------------ documentation annotations
+
+    public static class Documented {
+        @Doc("Resolves an id.")
+        @Doc("Second paragraph.")
+        @Param(name = "id", value = "item id")
+        @Return("the resolved item")
+        @DeprecatedNekojs(value = "Moved to matchTag.", replacedBy = "matchTag")
+        public String resolve(String id) {
+            return id;
+        }
+
+        @DeprecatedNekojs
+        public void plain() {
+        }
+
+        @Overload(value = {"id: string"}, doc = "String overload.")
+        public void load(Object id) {
+        }
+    }
+
+    @Test
+    void docAnnotationsBecomeJsdocTextLinesAlignedWithTheOldProbe() {
+        ClassDecl decl = only(IrGen.generate(List.of(Documented.class)), Documented.class);
+
+        MethodDecl resolve = method(decl, "resolve");
+        assertEquals(List.of(
+            "Resolves an id.",
+            "Second paragraph.",
+            "@param id item id",
+            "@returns the resolved item",
+            "@deprecated Moved to matchTag. Use matchTag instead."), resolve.comments);
+        assertEquals(List.of("@deprecated"), method(decl, "plain").comments);
+        assertEquals(List.of("String overload."), method(decl, "load").overloads.getFirst().docs());
     }
 }

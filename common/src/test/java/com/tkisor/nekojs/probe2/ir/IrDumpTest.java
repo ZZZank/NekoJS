@@ -22,9 +22,9 @@ class IrDumpTest {
         IrRoot root = new IrRoot();
         ClassDecl decl = root.add(new ClassDecl(null, ClassDecl.Kind.CLASS, new CodePath("a.b.Item"), null));
 
-        decl.docs.add(new Comment.Text("Represents an item."));
-        decl.docs.add(new Comment.Param("id", "item id"));
-        decl.docs.add(new Comment.Return("the item"));
+        decl.comments.add("Represents an item.");
+        decl.comments.add("@param id item id");
+        decl.comments.add("@returns the item");
         decl.typeParams.add(new VariableType("T", List.of(new ClassType(Number.class))));
         decl.superType = new RawType("$Base");
         decl.interfaces.add(new ClassType(Runnable.class));
@@ -47,8 +47,8 @@ class IrDumpTest {
             package a.b.*
               type a.b.Item CLASS
                 doc: Represents an item.
-                doc: @param id: item id
-                doc: @return: the item
+                doc: @param id item id
+                doc: @returns the item
                 param T: java:java.lang.Number
                 extends raw($Base)
                 implements java:java.lang.Runnable
